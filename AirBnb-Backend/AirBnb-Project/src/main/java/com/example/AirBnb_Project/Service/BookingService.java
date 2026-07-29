@@ -10,7 +10,7 @@ import org.jspecify.annotations.Nullable;
 import java.util.List;
 
 public interface BookingService {
-    public BookingDto initialiseBookings(BookingRequest bookingRequest) ;
+    BookingDto initialiseBookings(BookingRequest bookingRequest) ;
 
     @Nullable BookingDto addAllGuests(Long bookingId, List<GuestDto> guestDtoList);
 
