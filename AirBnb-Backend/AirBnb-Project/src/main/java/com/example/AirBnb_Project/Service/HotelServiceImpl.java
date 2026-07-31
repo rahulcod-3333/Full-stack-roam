@@ -16,8 +16,10 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.jspecify.annotations.Nullable;
 import org.modelmapper.ModelMapper;
+import org.springframework.format.annotation.DateTimeFormat;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.stereotype.Service;
+import org.springframework.web.bind.annotation.RequestParam;
 
 import java.math.BigDecimal;
 import java.math.RoundingMode;
@@ -79,7 +81,7 @@ public class HotelServiceImpl implements HotelService {
         //hotel has to have an id so that ..
         hotel.setId(hotelId);
         User user = (User) Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getPrincipal();
-        if(!user.equals(hotel.getOwner())){
+        if(!Objects.equals(user.getId() , hotel.getOwner().getId())){
             throw new UnAuthorizeException("user with this id is not found ");
         }
         hotel = hotelRepository.save(hotel);
@@ -93,7 +95,7 @@ public class HotelServiceImpl implements HotelService {
                 .orElseThrow(()-> new ResourceNotFound("hotel with this id "+id+"not found "));
 
         User user = (User) Objects.requireNonNull(SecurityContextHolder.getContext().getAuthentication()).getPrincipal();
-        if(!user.equals(hotel.getOwner())){
+        if(!Objects.equals(user.getId() , hotel.getOwner().getId())){
             throw new UnAuthorizeException("user with this id is not found ");
         }
 
@@ -137,46 +139,52 @@ public class HotelServiceImpl implements HotelService {
     }
 
     @Override
+    @Transactional
     public @Nullable List<BookingDto> getAllBookingByHotelId(Long hotelId) throws AccessDeniedException {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(()->new ResourceNotFoundException("hotel with this id is not found "));
         User user = getCurrentUser();
 
-        if(!user.equals(hotel.getOwner())) throw new AccessDeniedException("you are not the owner of the hotel");
+        if(!Objects.equals(user.getId() , hotel.getOwner().getId())) throw new AccessDeniedException("you are not the owner of the hotel");
         List<Booking> bookings = bookingRepository.findByHotelId(hotelId);
 
         return bookings.stream().map((ele) ->mapper.map(ele , BookingDto.class)).collect(Collectors.toList());
     }
 
     @Override
-    public @Nullable HotelReportDto getHotelReport(Long hotelId, LocalDateTime startDate, LocalDateTime endDate) throws AccessDeniedException {
+    @Transactional
+    public @Nullable HotelReportDto getHotelReport(Long hotelId,
+                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime startDate,
+                                                   @RequestParam(required = false) @DateTimeFormat(iso = DateTimeFormat.ISO.DATE_TIME) LocalDateTime endDate) throws AccessDeniedException {
         Hotel hotel = hotelRepository.findById(hotelId).orElseThrow(()->new ResourceNotFoundException("hotel with this id is not found "));
         User user = getCurrentUser();
 
-        if(!user.equals(hotel.getOwner())) throw new AccessDeniedException("you are not the owner of the hotel");
-        startDate = LocalDateTime.MIN;
-        endDate = LocalDateTime.MAX;
+        if(!Objects.equals(user.getId(), hotel.getOwner().getId())) throw new AccessDeniedException("you are not the owner of the hotel");
         List<Booking> bookings = bookingRepository.findByHotelIdAndCreatedATBetween(hotelId , startDate , endDate);
         Long bookingCounts = bookings.stream()
                 .filter(booking -> booking.getBookingStatus() == BookingStatus.CONFIRMED)
                 .count();
-        BigDecimal totalRevenueOfConfirmedBooking = bookings.stream()
-                .filter(booking -> booking.getBookingStatus()== BookingStatus.CONFIRMED)
-                .map(Booking :: getAmount)
-                .reduce(BigDecimal.ZERO ,BigDecimal::add);
-        BigDecimal avgRevenuePerBooking = totalRevenueOfConfirmedBooking.intValue()==0 ?
-                BigDecimal.ZERO :totalRevenueOfConfirmedBooking.divide(BigDecimal.valueOf(bookingCounts) , RoundingMode.HALF_UP.ordinal());
 
+        BigDecimal totalRevenueOfConfirmedBooking = bookings.stream()
+                .filter(booking -> booking.getBookingStatus() == BookingStatus.CONFIRMED)
+                .map(booking -> booking.getAmount() != null ? booking.getAmount() : BigDecimal.ZERO)
+                .reduce(BigDecimal.ZERO, BigDecimal::add);
+
+        BigDecimal avgRevenuePerBooking = bookingCounts == 0 ?
+                BigDecimal.ZERO :
+                totalRevenueOfConfirmedBooking.divide(BigDecimal.valueOf(bookingCounts), 2, RoundingMode.HALF_UP);
 
         return new HotelReportDto(bookingCounts , totalRevenueOfConfirmedBooking ,avgRevenuePerBooking);
     }
 
     @Override
+    @Transactional
     public List<HotelDto> getAllHotelsUser() {
         List<Hotel> listOfHotels = hotelRepository.findAll();
         return listOfHotels.stream().map(hotel -> mapper.map(hotel , HotelDto.class)).collect(Collectors.toList());
     }
 
     @Override
+
     public List<HotelDto> searchHotels(String city) {
         List<Hotel> hotels = hotelRepository.findByCityContainingIgnoreCase(city);
 

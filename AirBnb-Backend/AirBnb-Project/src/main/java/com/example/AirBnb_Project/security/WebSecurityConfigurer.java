@@ -47,6 +47,7 @@ public class WebSecurityConfigurer {
                         .requestMatchers("/auth/**").permitAll()
                         .requestMatchers("/booking/**").authenticated()
                         .requestMatchers("/allRooms").permitAll()
+                        .requestMatchers("/webhook").permitAll()
                         .anyRequest().permitAll()
                 )
                 .exceptionHandling(exHandlingConfig -> exHandlingConfig

@@ -45,7 +45,6 @@ public class HotelController {
 
     @GetMapping
     public ResponseEntity<List<HotelDto>> getAllHotels(){
-        // The service layer should handle @Transactional if needed
         return ResponseEntity.ok(hotelService.getAllHotels());
     }
     @DeleteMapping("/{hotelId}")
@@ -66,7 +65,7 @@ public class HotelController {
     @GetMapping("/{hotelId}/reports")
     public ResponseEntity<HotelReportDto> getAllHotelsReport (@PathVariable Long hotelId ,
                                                                     @RequestParam(required = false)
-                                                                    LocalDateTime startDate , LocalDateTime endDate ) throws AccessDeniedException {
+                                                                    LocalDateTime startDate , @RequestParam(required = false) LocalDateTime endDate ) throws AccessDeniedException {
         if(startDate == null) startDate= LocalDateTime.now().minusMonths(1);
         if(endDate == null)  endDate = LocalDateTime.now();
 

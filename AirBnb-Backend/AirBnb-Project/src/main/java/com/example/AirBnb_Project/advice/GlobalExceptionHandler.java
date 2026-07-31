@@ -55,6 +55,25 @@ public class GlobalExceptionHandler {
                 .build();
         return buildErrorResponseEntity(apiError);
     }
+    @ExceptionHandler(java.nio.file.AccessDeniedException.class)
+    public ResponseEntity<ApiResponse<?>> handleNioAccessDenied(java.nio.file.AccessDeniedException ex) {
+        ApiError apiError = ApiError.builder()
+                .status(HttpStatus.FORBIDDEN)
+                .message(ex.getMessage())
+                .build();
+        return buildErrorResponseEntity(apiError);
+    }
+    @ExceptionHandler(com.example.AirBnb_Project.exception.UnAuthorizeException.class)
+    public ResponseEntity<ApiResponse<?>> handleUnauthorize(com.example.AirBnb_Project.exception.UnAuthorizeException ex) {
+        ApiError apiError = ApiError.builder().status(HttpStatus.FORBIDDEN).message(ex.getMessage()).build();
+        return buildErrorResponseEntity(apiError);
+    }
+
+    @ExceptionHandler(com.example.AirBnb_Project.exception.ResourceNotFound.class)
+    public ResponseEntity<ApiResponse<?>> handleResourceNotFound2(com.example.AirBnb_Project.exception.ResourceNotFound ex) {
+        ApiError apiError = ApiError.builder().status(HttpStatus.NOT_FOUND).message(ex.getMessage()).build();
+        return buildErrorResponseEntity(apiError);
+    }
 
     private ResponseEntity<ApiResponse<?>> buildErrorResponseEntity(ApiError apiError) {
         return new ResponseEntity<>(new ApiResponse<>(apiError), apiError.getStatus());

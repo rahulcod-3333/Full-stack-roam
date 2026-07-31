@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Heart, Star } from 'lucide-react';
+import { Heart, Star, ArrowRight } from 'lucide-react';
+import { useQueryClient } from '@tanstack/react-query'; // <-- Added for prefetching
 import API from '../api';
 
 export default function PropertyCard({
@@ -14,6 +15,7 @@ export default function PropertyCard({
 }) {
   const [favorite, setFavorite] = useState(isFavorite);
   const [loading, setLoading] = useState(false);
+  const queryClient = useQueryClient(); // <-- Initialize QueryClient
 
   const user = JSON.parse(localStorage.getItem('user') || 'null');
 
@@ -21,9 +23,28 @@ export default function PropertyCard({
   const targetHotelId = isRoomCard
     ? (hotelId ?? property.hotelId ?? null)
     : (hotelId ?? property.hotelId ?? property.id);
+    
   const cardLink = isRoomCard
     ? (targetHotelId ? `/property/${targetHotelId}/room/${property.id}` : '#')
     : `/property/${targetHotelId}`;
+
+  // --- PREFETCH LOGIC ---
+  // Fires when the user hovers over the card, loading the details page data in the background
+  const handlePrefetch = () => {
+    if (targetHotelId && !isRoomCard) {
+      queryClient.prefetchQuery({
+        queryKey: ['hotelDetails', String(targetHotelId)],
+        queryFn: async () => {
+          const res = await API.get(`/hotels/${targetHotelId}/info`);
+          return {
+            ...(res.data?.hotel || res.data),
+            rooms: res.data?.rooms || []     
+          };
+        },
+        staleTime: 1000 * 60 * 5, // Caches the prefetch for 5 minutes
+      });
+    }
+  };
 
   const handleFavoriteClick = async (e) => {
     e.preventDefault();
@@ -47,7 +68,7 @@ export default function PropertyCard({
       } else {
         await API.post(`/favourites`, {
           userId: user.id,
-          hotelId: targetHotelId 
+          hotelId: targetHotelId
         });
         setFavorite(true);
       }
@@ -59,7 +80,7 @@ export default function PropertyCard({
     }
   };
 
-  let displayPrice = "Price unavailable";
+  let displayPrice = "unavailable";
 
   if (property.rooms && property.rooms.length > 0) {
     const prices = property.rooms
@@ -68,35 +89,34 @@ export default function PropertyCard({
 
     if (prices.length > 0) {
       const minPrice = Math.min(...prices);
-      const maxPrice = Math.max(...prices);
-      displayPrice = minPrice === maxPrice ? `$${minPrice}` : `$${minPrice} - $${maxPrice}`;
+      displayPrice = minPrice;
     }
-  } 
+  }
   else if (price && price !== "unavailable") {
-    displayPrice = `$${price}`;
+    displayPrice = price;
   }
 
-  const roomList = Array.isArray(property.rooms) ? property.rooms : [];
-  const totalRoomValues = roomList
-    .map((room) => Number(room?.totalCount))
-    .filter((value) => Number.isFinite(value) && value > 0);
-  const propertyRoomCount = totalRoomValues.reduce((sum, value) => sum + value, 0);
-  const roomTypeCount = roomList.length;
-
   return (
-    <Link to={cardLink} className="block">
-      <article className={`overflow-hidden border border-slate-200 bg-white shadow-[0_20px_50px_rgba(15,23,42,0.06)] ${compact ? "rounded-[22px]" : "rounded-[28px]"}`}>
-        <div className="relative aspect-4/3 overflow-hidden bg-slate-100">
+    <Link 
+      to={cardLink} 
+      onMouseEnter={handlePrefetch} // <-- Trigger prefetch on hover
+      className="block group"
+    >
+      <article className={`relative overflow-hidden bg-white transition-shadow duration-300 hover:shadow-xl ${compact ? "rounded-2xl shadow-md" : "rounded-3xl shadow-lg border border-slate-100"}`}>
+
+        {/* --- Image Section (no scale/zoom on hover) --- */}
+        <div className="relative aspect-[4/3] overflow-hidden bg-slate-100">
           <img
             src={property.images?.[0] || property.photos?.[0] || "https://images.unsplash.com/photo-1512917774080-9991f1c4c750?q=80&w=2070"}
-            alt={property.title || property.type || "Property"}
+            alt={property.title || property.type || property.name || "Property"}
             className="h-full w-full object-cover"
           />
-          <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-black/50 to-transparent"></div>
+
+          <div className="absolute inset-x-0 bottom-0 h-20 bg-gradient-to-t from-black/40 to-transparent"></div>
 
           {property.rating && (
-            <div className="absolute left-4 top-4 inline-flex items-center gap-1 rounded-full bg-white/92 px-3 py-1.5 text-sm font-medium text-slate-900 shadow-sm">
-              <Star className="h-4 w-4 fill-amber-400 text-amber-400" />
+            <div className="absolute left-3 bottom-3 inline-flex items-center gap-1.5 rounded-lg bg-white/90 backdrop-blur-sm px-2.5 py-1 text-xs font-bold text-slate-800 shadow-sm">
+              <Star className="h-3.5 w-3.5 fill-yellow-400 text-yellow-400" />
               <span>{property.rating}</span>
             </div>
           )}
@@ -104,54 +124,36 @@ export default function PropertyCard({
           <button
             onClick={handleFavoriteClick}
             disabled={loading}
-            className="absolute right-4 top-4 z-10 flex h-10 w-10 items-center justify-center rounded-full bg-white/92 shadow-sm"
+            className="absolute right-3 top-3 z-10 flex h-9 w-9 items-center justify-center rounded-full bg-white/90 shadow-sm transition-colors hover:bg-white"
           >
-            <Heart
-              className={`h-5 w-5 ${favorite ? 'fill-red-500 text-red-500' : 'text-slate-700'
-                }`}
-            />
+            <Heart className={`h-4 w-4 ${favorite ? 'fill-red-500 text-red-500' : 'text-slate-400'}`} />
           </button>
         </div>
 
-        <div className={compact ? "space-y-3 p-4" : "space-y-4 p-5"}>
-          <div className="space-y-2">
-            {property.location && (
-               <div className="inline-flex rounded-full bg-slate-100 px-3 py-1 text-xs font-semibold uppercase tracking-[0.18em] text-slate-500">
-                 {property.location}
-               </div>
-            )}
-            <div>
-              <h3 className={compact ? "text-base font-semibold leading-6 text-slate-900" : "text-lg font-semibold leading-7 text-slate-900"}>
-                {property.title || property.type || property.name}
-              </h3>
+        {/* --- Text & Content Section --- */}
+        <div className={compact ? "p-4 bg-white" : "p-5 bg-white"}>
+
+          <h3 className="text-lg font-bold text-slate-900 truncate mb-1">
+            {property.title || property.type || property.name}
+          </h3>
+
+          <div className="text-slate-500 text-sm font-medium">
+            Start From <span className="text-slate-900 font-bold text-base ml-1">{displayPrice} USD</span>
+          </div>
+          <div className="text-slate-500 text-sm font-medium">
+            location: <span className="text-slate-900 font-bold text-base ml-1">{property.location}</span>
+          </div>
+
+          {/* Only this section reacts to hover — slides open, no card/image movement */}
+          <div className="grid grid-rows-[0fr] opacity-0 group-hover:grid-rows-[1fr] group-hover:opacity-100 group-hover:mt-4 transition-all duration-300">
+            <div className="overflow-hidden">
+              <div className="w-full bg-orange-500 text-white font-bold py-3.5 rounded-xl flex items-center justify-center gap-2 shadow-md">
+                Book Now
+                <ArrowRight className="w-4 h-4" />
+              </div>
             </div>
           </div>
 
-          {!compact && property.rooms && (
-            <div className="grid grid-cols-2 gap-3 rounded-2xl bg-slate-50 p-3">
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Room Types</p>
-                <p className="mt-1 text-sm font-medium text-slate-700">{roomTypeCount || 'N/A'}</p>
-              </div>
-              <div>
-                <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Inventory</p>
-                <p className="mt-1 text-sm font-medium text-slate-700">{propertyRoomCount || 'N/A'}</p>
-              </div>
-            </div>
-          )}
-
-          <div className={`flex items-end justify-between border-t border-slate-100 ${compact ? "pt-3" : "pt-4"}`}>
-            <div>
-              <p className="text-[11px] font-semibold uppercase tracking-[0.18em] text-slate-400">Price</p>
-              <div className="mt-1">
-                <span className={compact ? "text-lg font-semibold text-slate-900" : "text-xl font-semibold text-slate-900"}>{displayPrice}</span>
-                <span className="text-sm text-slate-500"> / night</span>
-              </div>
-            </div>
-            <div className={compact ? "rounded-full border border-slate-200 px-3 py-1.5 text-sm font-medium text-slate-700" : "rounded-full border border-slate-200 px-4 py-2 text-sm font-medium text-slate-700"}>
-              View stay
-            </div>
-          </div>
         </div>
       </article>
     </Link>

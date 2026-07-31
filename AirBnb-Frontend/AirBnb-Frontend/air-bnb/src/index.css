@@ -1,0 +1,25 @@
+@import url("https://fonts.googleapis.com/css2?family=Outfit:wght@100..900&display=swap");
+@import "tailwindcss";
+
+:root {
+  font-family: "Outfit", "Airbnb Cereal VF", "SF Pro Display",
+    "Segoe UI", sans-serif;
+  color: #222222;
+  background-color: #ffffff;
+}
+
+html {
+  font-family: "Airbnb Cereal App", "Airbnb Cereal VF", "SF Pro Display",
+    "Segoe UI", sans-serif;
+}
+
+body {
+  margin: 0;
+  font-family: inherit;
+  color: #222222;
+  background: #ffffff;
+}
+
+#root {
+  min-height: 100vh;
+}

@@ -1,35 +1,29 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import { useSelector } from 'react-redux';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { Heart, Search } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import API from '../api';
 import PropertyCard from '../PropertyCard/PropertyCard';
+import PageSkeleton from '../components/PageSkeleton';
 
 export default function Favourites() {
-  const [favorites, setFavorites] = useState([]);
-  const [loading, setLoading] = useState(true);
   const user = useSelector((state) => state.auth.user);
+  const queryClient = useQueryClient();
 
-  useEffect(() => {
-    fetchFavorites();
-  }, []);
-
-  const fetchFavorites = async () => {
-    try {
-      // This will now hit your updated backend and return an array of Hotel objects!
+  // TANSTACK QUERY: Fetches favorites only if the user is logged in
+  const { data: favorites = [], isLoading } = useQuery({
+    queryKey: ['favorites'],
+    queryFn: async () => {
       const res = await API.get('/favourites'); 
-      setFavorites(res.data);
-      console.log(favorites)
-    } catch (err) {
-      console.error("Failed to load favorites:", err);
-    } finally {
-      setLoading(false);
-    }
-  };
+      return res.data;
+    },
+    enabled: !!user, // Prevents the query from running if there is no logged-in user
+  });
 
-  // When a user un-hearts a property on this page, we remove it from the list instantly
+  // When a user un-hearts a property, invalidate the cache to trigger a fresh fetch
   const handleFavoriteRemoved = () => {
-    fetchFavorites(); // Refresh the list
+    queryClient.invalidateQueries({ queryKey: ['favorites'] });
   };
 
   if (!user) {
@@ -41,10 +35,14 @@ export default function Favourites() {
     );
   }
 
-  if (loading) {
+  // Uses Skeleton Loader instead of the old spinner to prevent UI layout shift
+  if (isLoading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-slate-50">
-        <div className="w-10 h-10 border-4 border-red-500 border-t-transparent rounded-full animate-spin"></div>
+      <div className="min-h-screen bg-white pt-24 pb-12 px-6 max-w-7xl mx-auto">
+         <div className="mb-10">
+          <h1 className="text-4xl font-extrabold text-slate-900">Your Favourites</h1>
+        </div>
+        <PageSkeleton />
       </div>
     );
   }
@@ -53,7 +51,6 @@ export default function Favourites() {
     <div className="min-h-screen bg-white pt-24 pb-12 px-6 max-w-7xl mx-auto">
       <div className="mb-10">
         <h1 className="text-4xl font-extrabold text-slate-900 flex items-center gap-3">
-          
           Your Favourites
         </h1>
         <p className="text-slate-500 mt-2 text-lg">Every property you've fallen in love with, saved in one place.</p>
@@ -84,8 +81,8 @@ export default function Favourites() {
             <PropertyCard 
               key={hotel.id} 
               property={hotel} 
-              isFavorite={true} // They are all favorites on this page!
-              onFavoriteChange={handleFavoriteRemoved} // If they un-heart it, refresh the list
+              isFavorite={true} 
+              onFavoriteChange={handleFavoriteRemoved} 
             />
           ))}
         </div>

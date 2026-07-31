@@ -7,9 +7,11 @@ import com.example.AirBnb_Project.dto.BookingRequest;
 import com.example.AirBnb_Project.dto.GuestDto;
 import com.example.AirBnb_Project.entity.*;
 import com.example.AirBnb_Project.entity.enums.BookingStatus;
+import com.example.AirBnb_Project.entity.enums.PaymentStatus;
 import com.example.AirBnb_Project.exception.UnAuthorizeException;
 import com.example.AirBnb_Project.repository.*;
 import com.example.AirBnb_Project.util.AppUtils;
+import com.stripe.exception.EventDataObjectDeserializationException;
 import com.stripe.exception.StripeException;
 import com.stripe.model.Event;
 
@@ -48,7 +50,7 @@ public class BookingServiceImpl implements BookingService{
     private final ModelMapper mapper;
     private final GuestRepository guestRepository;
     private final CheckOutService checkOutService;
-
+    private final PaymentRepository paymentRepository;
 
     @Value("${frontend.url}")
     private String frontendUrl;
@@ -181,17 +183,40 @@ public class BookingServiceImpl implements BookingService{
     @Transactional
     public void capturePayment(Event event) {
         if ("checkout.session.completed".equals(event.getType())) {
-            Session session = (Session) event.getDataObjectDeserializer().getObject().orElse(null);
-            if (session == null) return;
+
+            Session session = null;
+            try {
+                // Force deserialization using deserializeUnsafe()
+                session = (Session) event.getDataObjectDeserializer().deserializeUnsafe();
+            } catch (EventDataObjectDeserializationException e) {
+                log.error("Fatal Deserialization Error: ", e);
+                return;
+            }
+
+            if (session == null) {
+                log.error("Session is still null after unsafe deserialization!");
+                return;
+            }
 
             String sessionId = session.getId();
-            Booking booking =
-                    bookingRepository.findByPaymentSessionId(sessionId).orElseThrow(() ->
-                            new ResourceNotFoundException("Booking not found for session ID: "+sessionId));
+            log.info("Successfully extracted Session ID: {}", sessionId);
+
+            Booking booking = bookingRepository.findByPaymentSessionId(sessionId).orElseThrow(() ->
+                    new ResourceNotFoundException("Booking not found for session ID: "+sessionId));
 
             booking.setBookingStatus(BookingStatus.CONFIRMED);
             bookingRepository.save(booking);
+            String transactionId = session.getPaymentIntent() != null ? session.getPaymentIntent(): session.getId();
+            boolean exist = paymentRepository.existsByTransactionId(transactionId);
+            if(exist){
+                Payment payment = new Payment();
+                payment.setBooking(booking);
+                payment.setPaymentStatus(PaymentStatus.DONE);
+                payment.setTransactionId(transactionId);
+                paymentRepository.save(payment);
+                log.info("payment done");
 
+            }
             inventoryRepository.findAndLockReservedInventory(booking.getRoom().getId(), booking.getCheckInDate(),
                     booking.getCheckOutDate(), booking.getRoomsCount());
 
@@ -203,7 +228,6 @@ public class BookingServiceImpl implements BookingService{
             log.warn("Unhandled event type: {}", event.getType());
         }
     }
-
     @Override
     public void cancelBooking(Long bookingId) {
         User user = getCurrentUser();

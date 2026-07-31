@@ -2,7 +2,9 @@ import API from "../api";
 
 export const getAdminHotels = async () => {
   const response = await API.get("/admin/hotels");
+  console.log(response.data)
   return response.data;
+  
 };
 
 export const createAdminHotel = async (payload) => {
@@ -25,11 +27,13 @@ export const toggleAdminHotelStatus = async (hotelId) => {
 
 export const getHotelBookings = async (hotelId) => {
   const response = await API.get(`/admin/hotels/${hotelId}/bookings`);
+  console.log(response.data)
   return response.data;
 };
 
 export const getHotelReport = async (hotelId, params) => {
   const response = await API.get(`/admin/hotels/${hotelId}/reports`, { params });
+  console.log(response.data)
   return response.data;
 };
 

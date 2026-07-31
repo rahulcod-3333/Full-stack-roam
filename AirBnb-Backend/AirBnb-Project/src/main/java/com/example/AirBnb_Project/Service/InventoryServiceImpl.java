@@ -25,6 +25,7 @@ import java.time.LocalDate;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import java.util.stream.Collectors;
 
 import static com.example.AirBnb_Project.util.AppUtils.getCurrentUser;
@@ -108,7 +109,7 @@ public class InventoryServiceImpl implements InventoryService {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(()-> new ResourceNotFoundException("room with the room id "+ roomId));
         User user = getCurrentUser();
-        if (!user.equals(room.getHotel().getOwner())) throw new AccessDeniedException("user with this is is not authorized");
+        if (!Objects.equals(user.getId() , room.getHotel().getOwner().getId())) throw new AccessDeniedException("user with this is is not authorized");
 
         return inventoryRepository.findByRoomOrderByDate(room).stream()
                 .map((ele)-> mapper.map(ele , InventoryDto.class))
@@ -122,7 +123,7 @@ public class InventoryServiceImpl implements InventoryService {
         Room room = roomRepository.findById(roomId)
                 .orElseThrow(()-> new ResourceNotFoundException("room with the room id "+ roomId));
         User user = getCurrentUser();
-        if (!user.equals(room.getHotel().getOwner())) throw new AccessDeniedException("user with this is is not authorized");
+        if (!Objects.equals(user.getId() , room.getHotel().getOwner().getId())) throw new AccessDeniedException("user with this is is not authorized");
         inventoryRepository.getInventoryLockBeforeUpdate(roomId , invreqDto.getStartDate(), invreqDto.getEndDate());
         inventoryRepository.updateInventory(roomId, invreqDto.getStartDate(), invreqDto.getEndDate(), invreqDto.isClosed(), invreqDto.getSurgeFactor());
     }
