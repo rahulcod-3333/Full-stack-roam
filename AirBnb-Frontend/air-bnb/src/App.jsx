@@ -28,18 +28,17 @@ const queryClient = new QueryClient({
 
 const AppContent = () => {
   const location = useLocation();
-  const hideNavbar = location.pathname === '/payment/success';
+  const hideNavbar = location.pathname === '/payments/success';
 
   return (
     <>
       {!hideNavbar && <Navbar />}
 
-      {/* Suspense now uses the PageSkeleton to prevent white screen flashes */}
       <Suspense fallback={<div className="pt-24"><PageSkeleton /></div>}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/property/:id" element={<PropertyDetails />} />
-          <Route path="/payment/success" element={<PaymentSuccess />} />
+          <Route path="/payments/success" element={<PaymentSuccess />} />
           <Route path="/profile" element={<MyBookings />} />
           <Route path="/searchbar" element={<SearchResults />} />
           <Route path="/favourites" element={<Favourites />} />
